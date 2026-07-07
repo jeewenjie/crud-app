@@ -134,8 +134,13 @@ export async function GET(req: NextRequest) {
   const name = (sp.get("name") || "").trim();
   const country = (sp.get("country") || "").trim();
   const location = (sp.get("location") || "").trim();
-  const lon = Number(sp.get("lon"));
-  const lat = Number(sp.get("lat"));
+  // Only treat lon/lat as present when the param is actually supplied — a bare
+  // Number(sp.get("lon")) coerces a missing param (null) to 0, which would wrongly
+  // bias every coordinate-less query toward [0,0]. Absent/empty -> NaN -> no viewbox.
+  const lonStr = sp.get("lon");
+  const latStr = sp.get("lat");
+  const lon = lonStr ? Number(lonStr) : NaN;
+  const lat = latStr ? Number(latStr) : NaN;
 
   if (!name) {
     return NextResponse.json({ error: "name is required" }, { status: 400 });
