@@ -205,30 +205,38 @@ export default function MapView({ assets }: { assets: Asset[] }) {
         continue;
       }
 
-      if (geo.type === "Point" && Array.isArray(geo.coordinates)) {
-        const [lon, lat] = geo.coordinates as [number, number];
-        addLabelPin(asset, lat, lon);
-      } else if (geo.type) {
-        const isLine = geo.type.includes("Line");
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const gjLayer = L.geoJSON(geo as any, {
-          style: {
-            color: getMarkerColor(asset.type),
-            weight: isLine ? 3 : 2,
-            opacity: 0.8,
-            fillColor: getMarkerColor(asset.type),
-            fillOpacity: 0.3,
-          },
-        });
-        gjLayer.bindPopup(popupFor(asset), { maxWidth: 300 });
-        gjLayer.bindTooltip(asset.name, { sticky: true });
-        gjLayer.addTo(overlay);
+      // L.geoJSON / L.marker THROW on an unsupported geometry.type or
+      // non-numeric coordinates. geojson is only validated as parseable JSON
+      // (no schema check), so a hand-pasted bad value must not abort the whole
+      // render loop — skip the offending asset and keep going.
+      try {
+        if (geo.type === "Point" && Array.isArray(geo.coordinates)) {
+          const [lon, lat] = geo.coordinates as [number, number];
+          addLabelPin(asset, lat, lon);
+        } else if (geo.type) {
+          const isLine = geo.type.includes("Line");
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const gjLayer = L.geoJSON(geo as any, {
+            style: {
+              color: getMarkerColor(asset.type),
+              weight: isLine ? 3 : 2,
+              opacity: 0.8,
+              fillColor: getMarkerColor(asset.type),
+              fillOpacity: 0.3,
+            },
+          });
+          gjLayer.bindPopup(popupFor(asset), { maxWidth: 300 });
+          gjLayer.bindTooltip(asset.name, { sticky: true });
+          gjLayer.addTo(overlay);
 
-        const b = gjLayer.getBounds();
-        if (b.isValid()) {
-          const c = b.getCenter();
-          addLabelPin(asset, c.lat, c.lng);
+          const b = gjLayer.getBounds();
+          if (b.isValid()) {
+            const c = b.getCenter();
+            addLabelPin(asset, c.lat, c.lng);
+          }
         }
+      } catch {
+        continue;
       }
     }
 
