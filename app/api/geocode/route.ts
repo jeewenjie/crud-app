@@ -91,6 +91,7 @@ export async function GET(req: NextRequest) {
     });
     const ctype = res.headers.get("content-type") || "";
     if (!res.ok || !ctype.includes("json")) {
+      console.error("geocode: upstream returned", res.status, ctype);
       return NextResponse.json({ error: UPSTREAM_ERROR }, { status: 502 });
     }
     const raw = (await res.json()) as Array<Record<string, unknown>>;
