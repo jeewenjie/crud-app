@@ -6,10 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A single-page CRUD app cataloguing publicly-known infrastructure across Singapore,
 Malaysia, and Indonesia (airports, ports, power, water, telecom, rail, etc.).
-Educational portfolio project. Positioned as a *public reference catalogue*, not an
-intelligence/targeting tool — keep new data to well-known, publicly-documented
-civilian/public sites (see `README.md` and `docs/superpowers/specs/` for the stated
-scope guardrails).
+Educational portfolio project. Entities carry real map geometry (points and area
+polygons) that can be fetched on demand from OpenStreetMap; see the geometry-fetch
+design in `docs/superpowers/specs/2026-07-07-fetch-osm-area-geometry-design.md`.
 
 ## Commands
 
