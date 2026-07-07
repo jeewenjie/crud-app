@@ -53,8 +53,15 @@ New file `app/api/geocode/route.ts`, `export const dynamic = "force-dynamic"`.
 Acts as a thin, hardened proxy to Nominatim (server-side is required: CORS, the
 mandatory identifying `User-Agent`, and shared rate-limit compliance).
 
-**Query params:** `name` (required), `country`, `location` (optional),
-`lon`, `lat` (optional — the entity's existing point, for result biasing).
+**Query params:** `name` (required), `country`, `lon`, `lat` (optional — the
+entity's existing point, for result biasing).
+
+> **Amended 2026-07-07 (post-verification):** `location` is no longer part of the
+> Nominatim query. Appending each asset's compound location (e.g. "Kent Ridge, West
+> Region") over-constrained the free-text search — the flagship "National University
+> of Singapore" lookup returned **0** results, while name+country alone returns the
+> university polygon. The `viewbox` (from the entity's point) already supplies the
+> location bias. The route still tolerates a `location` param but ignores it.
 
 **Behaviour:**
 
@@ -63,7 +70,7 @@ mandatory identifying `User-Agent`, and shared rate-limit compliance).
    concatenation — user text must not be able to inject/override params):
    ```
    https://nominatim.openstreetmap.org/search
-     ?q=<name[, location]>
+     ?q=<name>
      &countrycodes=<sg|my|id>     // omitted if country not in the whitelist map
      &polygon_geojson=1
      &format=jsonv2
@@ -89,9 +96,11 @@ mandatory identifying `User-Agent`, and shared rate-limit compliance).
 **Rate-limit + cache (Nominatim usage policy):**
 - Serialize outbound requests to **≤ 1 request/second** (a module-level promise chain
   / simple timestamp gate — the proxy shares one server IP across all users).
-- **In-memory cache** keyed by the normalized query (`name|country|location`,
+- **In-memory cache** keyed by the normalized query (`name|country`,
   lower-cased/trimmed), storing the candidate list. TTL ~24 h. Cache hits skip the
-  outbound call and the throttle.
+  outbound call and the throttle. Capped with FIFO eviction (500 entries) so a stream
+  of unique queries can't grow it without bound. Caught upstream errors are logged
+  (`console.error`) before returning the generic 502 message.
 
 ### 2. Client UX — Add/Edit modal (`app/Catalog.tsx`)
 
@@ -101,7 +110,8 @@ Beside the GeoJSON textarea ([Catalog.tsx:349-357](../../../app/Catalog.tsx#L349
   or a fetch is in flight (prevents double-click). Shows "Fetching…" while loading.
 - **On click:** derive `lon,lat` from the current `form.geojson` if it parses to a
   point-ish geometry (use its first coordinate / bbox center); call
-  `/api/geocode?name=…&country=…&location=…[&lon=&lat=]`.
+  `/api/geocode?name=…&country=…[&lon=&lat=]`. A generation counter guards against a
+  stale in-flight response landing in a different asset's modal after open/close.
 - **Candidates:** render the returned list inline (name + a small
   `osm_type · category · type` line so a station-vs-airport mismatch is visible).
   Clicking a candidate writes `JSON.stringify(candidate.geojson)` into the textarea

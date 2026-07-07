@@ -827,3 +827,39 @@ git commit -m "chore: verification fixes for OSM geometry feature"
 **Placeholder scan:** No TBD/TODO; every code step shows complete code; every verification step has an exact command and expected result.
 
 **Type/name consistency:** `GeoCandidate` fields (`display_name`, `osm_type`, `category`, `type`, `geojson`) match the route's `Candidate` mapping and the JSX usage. `overlayRef`/`clearLayers()`/`getBounds()` used consistently in Task 4. `fetchGeometry`/`chooseGeoCandidate`/`pointCentroid` names consistent between handler definitions (Task 5 step 4) and JSX (step 5). `popupFor` defined once (Task 4 step 2) and used for both pins and geometry layers.
+
+---
+
+## Post-verification amendments (2026-07-07)
+
+These changes were applied after implementing the plan, driven by findings from the
+integrated verification pass (Task 7). They **supersede** the corresponding lines in
+Tasks 2 and 5 — a fresh implementation should follow the amended behaviour below.
+
+1. **Drop `location` from the Nominatim query (supersedes Task 2 Step 1 + Task 5 Step 4).**
+   Verification showed that appending an asset's compound `location` (e.g. `"Kent Ridge,
+   West Region"`) over-constrains the free-text search: the flagship *National University
+   of Singapore* lookup returned **0** candidates, whereas name+country alone returns the
+   university polygon. The `viewbox` (from the entity's existing point) already biases by
+   location.
+   - `route.ts`: query is `q = name` (not `name, location`); cache key is `name|country`
+     (not `name|country|location`); the `location` param is no longer read/used.
+   - `Catalog.tsx` `fetchGeometry`: no longer sends `&location=…`.
+
+2. **Log caught upstream errors (adds to Task 2 Step 1).** The final `catch` in the route
+   now `console.error("geocode: upstream request failed", err)` before returning the
+   generic 502, so a real bug isn't hidden behind the "rate-limiting" message.
+
+3. **Cap the in-memory cache (adds to Task 2 Step 1).** `const MAX_CACHE_ENTRIES = 500;`
+   with FIFO eviction (`cache.delete(cache.keys().next().value)`) before each `cache.set`,
+   so a stream of unique queries can't grow the Map without bound.
+
+4. **Guard against stale fetch responses (adds to Task 5).** `Catalog.tsx` keeps a
+   `fetchGenRef` (`useRef(0)`); `fetchGeometry` captures `const gen = ++fetchGenRef.current`
+   at the start and ignores its own response if `fetchGenRef.current !== gen`;
+   `openAdd`/`openEdit`/`closeModal` bump `fetchGenRef.current` and reset `fetchingGeo`.
+   Prevents an in-flight fetch from populating a different asset's modal after open/close.
+
+Also applied during implementation (build gate): `@types/leaflet` was added as a dev
+dependency — without it, `import L from "leaflet"` trips `TS7016` under `strict` and fails
+`next build`.
