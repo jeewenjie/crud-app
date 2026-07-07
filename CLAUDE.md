@@ -63,11 +63,11 @@ when adding filters or sort options.
   (`typeIcons` + `typeColors` maps keyed by type). Adding a new asset type means
   editing all of them.
 
-- **Known divergence — Indonesia:** `lib/seed.ts` and the `Catalog.tsx` dropdown both
-  include `"Indonesia"`, but `lib/validate.ts` `COUNTRIES` only allows
-  `["Singapore", "Malaysia"]`. Result: seeded Indonesia rows display fine, but
-  creating or updating (`POST`/`PUT`) any Indonesia asset **fails validation**. If you
-  touch country handling, add `"Indonesia"` to `validate.ts` to reconcile this.
+- **Indonesia is fully supported.** `lib/validate.ts` `COUNTRIES`, the `Catalog.tsx`
+  dropdown, and `lib/seed.ts` all include `"Indonesia"`, so Indonesia assets create,
+  update, and render correctly. (This reconciled an earlier divergence where
+  `validate.ts` omitted Indonesia and rejected its `POST`/`PUT` writes — fixed by the
+  OSM geometry-fetch feature, which made Indonesia writes load-bearing.)
 
 - **GeoJSON coordinate order:** GeoJSON stores `[lon, lat]`; Leaflet expects
   `[lat, lon]`. `MapView.tsx` flips them on render. Keep coordinates as `[lon, lat]`
