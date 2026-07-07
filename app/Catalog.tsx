@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
 
@@ -71,6 +71,7 @@ export default function Catalog() {
   const [geoCandidates, setGeoCandidates] = useState<GeoCandidate[]>([]);
   const [fetchingGeo, setFetchingGeo] = useState(false);
   const [geoStatus, setGeoStatus] = useState<string | null>(null);
+  const fetchGenRef = useRef(0);
 
   // map
   const [showMap, setShowMap] = useState(false);
@@ -110,6 +111,8 @@ export default function Catalog() {
     setFormErrors([]);
     setGeoCandidates([]);
     setGeoStatus(null);
+    fetchGenRef.current++;
+    setFetchingGeo(false);
     setModalOpen(true);
   }
 
@@ -130,6 +133,8 @@ export default function Catalog() {
     setFormErrors([]);
     setGeoCandidates([]);
     setGeoStatus(null);
+    fetchGenRef.current++;
+    setFetchingGeo(false);
     setModalOpen(true);
   }
 
@@ -137,6 +142,8 @@ export default function Catalog() {
     if (saving) return;
     setGeoCandidates([]);
     setGeoStatus(null);
+    fetchGenRef.current++;
+    setFetchingGeo(false);
     setModalOpen(false);
   }
 
@@ -196,6 +203,7 @@ export default function Catalog() {
 
   async function fetchGeometry() {
     if (!form.name.trim()) return;
+    const gen = ++fetchGenRef.current;
     setFetchingGeo(true);
     setGeoStatus(null);
     setGeoCandidates([]);
@@ -203,7 +211,6 @@ export default function Catalog() {
       const sp = new URLSearchParams();
       sp.set("name", form.name);
       sp.set("country", form.country);
-      if (form.location) sp.set("location", form.location);
       const c = pointCentroid(form.geojson);
       if (c) {
         sp.set("lon", String(c.lon));
@@ -211,6 +218,7 @@ export default function Catalog() {
       }
       const res = await fetch(`/api/geocode?${sp.toString()}`);
       const data = await res.json();
+      if (fetchGenRef.current !== gen) return; // modal changed since this fetch started
       if (!res.ok) {
         setGeoStatus(data.error ?? "geometry fetch failed");
         return;
@@ -221,9 +229,9 @@ export default function Catalog() {
       }
       setGeoCandidates(data.candidates);
     } catch {
-      setGeoStatus("network error while fetching geometry");
+      if (fetchGenRef.current === gen) setGeoStatus("network error while fetching geometry");
     } finally {
-      setFetchingGeo(false);
+      if (fetchGenRef.current === gen) setFetchingGeo(false);
     }
   }
 
